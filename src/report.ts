@@ -40,17 +40,27 @@ const cost = (runs: RunResult[]) => {
   return known.length ? usd(known.reduce((a, b) => a + b, 0) / known.length) : "unknown";
 };
 
+const duration = (minutes: number) => {
+  const seconds = Math.round(minutes * 60);
+  if (seconds < 60) return `${seconds} s`;
+  const remainder = seconds % 60;
+  return `${Math.floor(seconds / 60)} min${remainder ? ` ${remainder} s` : ""}`;
+};
+
+const averageTime = (runs: RunResult[]) =>
+  runs.length ? duration(runs.reduce((sum, r) => sum + r.minutes, 0) / runs.length) : "unknown";
+
 function groupTable(title: string, runs: RunResult[], key: (r: RunResult) => string): string {
   const rows = [...new Set(runs.map(key))].sort().map((k) => {
     const g = runs.filter((r) => key(r) === k);
     const judged = g.filter((r) => r.status !== "error");
     const passed = judged.filter((r) => r.status === "passed").length;
-    return `| ${cell(k)} | ${new Set(g.map((r) => r.task)).size} | ${passed} of ${judged.length} | ${g.filter(needsLook).length} | ${cost(g)} | ${suggest(g)} |`;
+    return `| ${cell(k)} | ${new Set(g.map((r) => r.task)).size} | ${passed} of ${judged.length} | ${g.filter(needsLook).length} | ${cost(g)} | ${averageTime(judged)} | ${suggest(g)} |`;
   });
   return `## ${title}
 
-| Group | Tasks | Runs passed | Passed, but flagged | Average cost | Suggestion |
-| --- | --- | --- | --- | --- | --- |
+| Group | Tasks | Runs passed | Passed, but flagged | Average cost | Average time | Suggestion |
+| --- | --- | --- | --- | --- | --- | --- |
 ${rows.join("\n")}
 `;
 }
@@ -81,7 +91,7 @@ export function report(t: TrialResults): string {
       r.reviewProblem && `No review: ${r.reviewProblem}`,
       r.extraFiles.length ? `Other files changed: ${r.extraFiles.join(", ")}` : undefined,
     ].filter(Boolean).join(". ");
-    return `| ${r.task} | ${r.attempt} | ${cell(r.type)} | ${r.size} | ${r.status} | ${r.costUsd === undefined ? "unknown" : usd(r.costUsd)} | ${r.agentLines} / ${r.originalLines} | ${cell(notes)} |`;
+    return `| ${r.task} | ${r.attempt} | ${cell(r.type)} | ${r.size} | ${r.status} | ${r.costUsd === undefined ? "unknown" : usd(r.costUsd)} | ${duration(r.minutes)} | ${r.agentLines} / ${r.originalLines} | ${cell(notes)} |`;
   });
 
   return `# Trial report
@@ -93,8 +103,8 @@ ${groupTable("By type of work", t.runs, (r) => r.type)}
 ${groupTable("By size", t.runs, (r) => r.size)}
 ## Every run
 
-| Task | Attempt | Type | Size | Result | Cost | Lines changed, agent / original | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
+| Task | Attempt | Type | Size | Result | Cost | Time | Lines changed, agent / original | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 ${detail.join("\n")}
 
 Suggestions are a starting point, not proof. They reflect this repository, these requests and this agent. The second opinion comes from an AI reviewer, which can be wrong.
