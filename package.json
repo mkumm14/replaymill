@@ -1,6 +1,6 @@
 {
   "name": "replaymill",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Test coding agents on your own repository's past changes before you let them work alone, then set up a software factory.",
   "keywords": [
     "ai",
