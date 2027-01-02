@@ -35,6 +35,7 @@ Commands of "trial":
               --resume         Go on with the latest trial: do the runs that did not finish or had errors
               --yes            Do not ask before starting
   report    Print the latest report
+              --json           Print only the saved results as JSON
 
 "setup" writes a GitHub Actions workflow or GitLab pipeline that turns labeled issues into
 draft pull requests or merge requests. It uses ${DIR}/trial.yml and the latest trial, and never
@@ -226,10 +227,10 @@ async function run(repo: string, args: string[]) {
   if (results.runs.every((r) => r.status === "error")) process.exitCode = 1;
 }
 
-async function latest(repo: string) {
+async function latest(repo: string, json: boolean) {
   const results = (await latestResults(repo))?.results;
   if (!results) throw new Error(`No results yet. Run "replaymill trial run" first.`);
-  console.log(report(results));
+  console.log(json ? JSON.stringify(results, null, 2) : report(results));
 }
 
 async function setup(repo: string, args: string[]) {
@@ -278,8 +279,8 @@ async function main() {
   } else if (command === "find") await find(repo, args);
   else if (command === "run") await run(repo, args);
   else {
-    parseArgs({ args, options: {} });
-    await latest(repo);
+    const { values } = parseArgs({ args, options: { json: { type: "boolean" } } });
+    await latest(repo, values.json ?? false);
   }
 }
 

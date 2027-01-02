@@ -7,6 +7,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { loadConfig } from "../dist/config.js";
 import { loadTasks } from "../dist/tasks.js";
 import { runTask } from "../dist/trial.js";
+import { report } from "../dist/report.js";
 
 const CLI = resolve("dist/cli.js");
 let root, repo, env;
@@ -141,6 +142,45 @@ test("nothing runs without a yes", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--yes/);
   assert.ok(!existsSync(join(repo, ".replaymill/results")));
+});
+
+test("trial report --json prints only the latest saved results", () => {
+  const saved = {
+    startedAt: "2026-01-01T00:00:00.000Z",
+    agent: "stand-in",
+    runs: [{
+      task: "pr-2", attempt: 1, type: "fix", size: "small", status: "passed",
+      costUsd: 0, minutes: 1, agentLines: 1, originalLines: 1, extraFiles: [],
+    }],
+    skipped: 0,
+  };
+  put(".replaymill/results/2026-01-01/results.json", JSON.stringify(saved));
+  put(".replaymill/results/2026-01-02/results.json", JSON.stringify({ ...saved, runs: [] }));
+  mkdirSync(join(repo, ".replaymill/results/2026-01-03"), { recursive: true });
+
+  const json = cli("report", "--json");
+  assert.equal(json.status, 0, json.all);
+  assert.equal(json.stderr, "");
+  assert.deepEqual(JSON.parse(json.stdout), saved);
+
+  const human = cli("report");
+  assert.equal(human.status, 0, human.all);
+  assert.equal(human.stderr, "");
+  assert.equal(human.stdout, report(saved) + "\n");
+
+  const help = cli("report", "--help");
+  assert.equal(help.status, 0, help.all);
+  assert.match(help.stdout, /--json/);
+});
+
+test("trial report --json preserves the no-results error", () => {
+  const human = cli("report");
+  const json = cli("report", "--json");
+  assert.equal(human.status, 1, human.all);
+  assert.equal(json.status, human.status, json.all);
+  assert.equal(json.stdout, "");
+  assert.equal(json.stderr, human.stderr);
+  assert.match(json.stderr, /No results yet/);
 });
 
 const fakeClaude = (body) => {
